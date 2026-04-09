@@ -176,6 +176,127 @@ fig2.update_layout(height=300, margin=dict(t=10, b=10), coloraxis_showscale=Fals
 st.plotly_chart(fig2, use_container_width=True)
 
 # ---------------------------------------------------------------------------
+# Market vs R&D Comparison
+# ---------------------------------------------------------------------------
+
+st.divider()
+st.subheader("Market vs R&D — Competitive Intelligence")
+st.caption("Compare your in-development formulas against what's currently in market")
+
+MARKET_DATA = {
+    "Niacinamide":      {"market_freq": 18, "trend": "rising",   "trend_score": 82, "in_rd": True},
+    "Hyaluronic Acid":  {"market_freq": 22, "trend": "rising",   "trend_score": 91, "in_rd": True},
+    "Shea Butter":      {"market_freq": 14, "trend": "stable",   "trend_score": 55, "in_rd": True},
+    "Retinol":          {"market_freq": 12, "trend": "stable",   "trend_score": 67, "in_rd": False},
+    "Bakuchiol":        {"market_freq": 4,  "trend": "rising",   "trend_score": 74, "in_rd": True},
+    "Ceramide":         {"market_freq": 16, "trend": "rising",   "trend_score": 78, "in_rd": False},
+    "Squalane":         {"market_freq": 9,  "trend": "rising",   "trend_score": 69, "in_rd": True},
+    "Argan Oil":        {"market_freq": 11, "trend": "stable",   "trend_score": 48, "in_rd": True},
+    "Centella Asiatica":{"market_freq": 7,  "trend": "rising",   "trend_score": 71, "in_rd": False},
+    "Peptides":         {"market_freq": 8,  "trend": "rising",   "trend_score": 76, "in_rd": False},
+    "Mineral Oil":      {"market_freq": 15, "trend": "declining","trend_score": 22, "in_rd": False},
+    "Parabens":         {"market_freq": 8,  "trend": "declining","trend_score": 14, "in_rd": False},
+    "Fragrance":        {"market_freq": 19, "trend": "declining","trend_score": 31, "in_rd": False},
+    "Vitamin C":        {"market_freq": 10, "trend": "stable",   "trend_score": 62, "in_rd": True},
+    "Baobab Oil":       {"market_freq": 2,  "trend": "rising",   "trend_score": 44, "in_rd": True},
+}
+
+market_df = pd.DataFrame([
+    {
+        "Ingredient": k,
+        "Market Frequency": v["market_freq"],
+        "Trend": v["trend"],
+        "Trend Score": v["trend_score"],
+        "In R&D": "✓ Yes" if v["in_rd"] else "Not yet",
+    }
+    for k, v in MARKET_DATA.items()
+]).sort_values("Market Frequency", ascending=False)
+
+mc1, mc2 = st.columns([3, 2])
+
+with mc1:
+    def style_trend(val):
+        return {
+            "rising":   "color:#22c55e; font-weight:500",
+            "stable":   "color:#94a3b8",
+            "declining":"color:#ef4444",
+        }.get(val, "")
+
+    def style_rd(val):
+        return "color:#22c55e; font-weight:500" if "Yes" in str(val) else "color:#64748b"
+
+    st.dataframe(
+        market_df.style
+            .applymap(style_trend, subset=["Trend"])
+            .applymap(style_rd, subset=["In R&D"]),
+        use_container_width=True,
+        hide_index=True,
+    )
+
+with mc2:
+    # Bubble chart: market frequency vs trend score, colored by R&D status
+    bubble_df = pd.DataFrame([
+        {
+            "Ingredient": k,
+            "Market Frequency": v["market_freq"],
+            "Trend Score": v["trend_score"],
+            "R&D Status": "In R&D" if v["in_rd"] else "Not in R&D",
+            "Trend": v["trend"],
+        }
+        for k, v in MARKET_DATA.items()
+    ])
+    fig_bubble = px.scatter(
+        bubble_df,
+        x="Market Frequency",
+        y="Trend Score",
+        color="R&D Status",
+        text="Ingredient",
+        size=[12] * len(bubble_df),
+        color_discrete_map={"In R&D": "#22c55e", "Not in R&D": "#475569"},
+        labels={"Market Frequency": "# Market Products", "Trend Score": "Google Trends Score"},
+    )
+    fig_bubble.update_traces(textposition="top center", textfont_size=9)
+    fig_bubble.update_layout(height=380, margin=dict(t=20, b=20))
+
+    # Quadrant annotations
+    fig_bubble.add_hline(y=60, line_dash="dot", line_color="#334155", line_width=1)
+    fig_bubble.add_vline(x=10, line_dash="dot", line_color="#334155", line_width=1)
+
+    fig_bubble.add_annotation(x=2, y=95, text="White Space ★", showarrow=False,
+                               font=dict(color="#f59e0b", size=10))
+    fig_bubble.add_annotation(x=18, y=95, text="Trending + Common", showarrow=False,
+                               font=dict(color="#94a3b8", size=10))
+    fig_bubble.add_annotation(x=2, y=28, text="Niche / Declining", showarrow=False,
+                               font=dict(color="#94a3b8", size=10))
+    fig_bubble.add_annotation(x=18, y=28, text="Commodity", showarrow=False,
+                               font=dict(color="#ef4444", size=10))
+
+    st.plotly_chart(fig_bubble, use_container_width=True)
+
+# Gap analysis
+in_rd = [k for k, v in MARKET_DATA.items() if v["in_rd"]]
+not_in_rd_rising = [k for k, v in MARKET_DATA.items() if not v["in_rd"] and v["trend"] == "rising"]
+rd_declining = [k for k, v in MARKET_DATA.items() if v["in_rd"] and v["trend"] == "declining"]
+white_space = [k for k, v in MARKET_DATA.items() if v["in_rd"] and v["market_freq"] <= 4]
+
+ga1, ga2, ga3 = st.columns(3)
+
+with ga1:
+    st.markdown("**Rising trends not yet in R&D**")
+    for i in not_in_rd_rising:
+        st.markdown(f"↑ `{i}`")
+
+with ga2:
+    st.markdown("**R&D ingredients with white space**")
+    for i in white_space:
+        st.markdown(f"★ `{i}`")
+
+with ga3:
+    st.markdown("**R&D ingredients on declining trend**")
+    for i in rd_declining:
+        st.markdown(f"↓ `{i}`")
+
+# ---------------------------------------------------------------------------
 # Formulation Brief Generator (UI hook)
 # ---------------------------------------------------------------------------
 
@@ -193,4 +314,4 @@ with st.form("formula_brief"):
     submitted = st.form_submit_button("Generate Formula")
 
 if submitted:
-    st.info("Formula generation requires `ANTHROPIC_API_KEY` — run `python src/formulation_engine.py` locally to generate and save formulas to `data/formulations/`.")
+    st.info("Formula generation requires `ANTHROPIC_API_KEY` — run `python src/competitive_analyzer.py` to generate a market-informed formula with full competitive analysis.")
