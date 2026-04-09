@@ -1,0 +1,16 @@
+.env
+.env.local
+__pycache__/
+*.pyc
+.venv/
+venv/
+data/sourcing/*.json
+data/formulations/*.json
+data/coa_samples/*.pdf
+.streamlit/secrets.toml
+*.egg-info/
+dist/
+build/
+node_modules/
+.DS_Store
+Thumbs.db
