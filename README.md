@@ -1,7 +1,7 @@
 # Formulation & Supply Chain Automation
 ### Personal Care Products — AI-Powered Formulation + COA-Gated Ingredient Sourcing
 
-> Build a formula. Define the spec. Source only suppliers who pass it. Automate the PO.
+> Build a formula. Know the market. Define the spec. Source only suppliers who pass it. Automate the PO.
 
 ---
 
@@ -22,6 +22,15 @@ This repo automates that entire chain — from product brief to validated, spec-
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
+│  MARKET SCANNER                                                 │
+│  → Live product data from Open Beauty Facts API                 │
+│  → Ingredient frequency across market (what's commodity)        │
+│  → Google Trends signals (rising / stable / declining)          │
+│  → Feeds market context directly into formulation brief         │
+└────────────────────────────┬────────────────────────────────────┘
+                             │  market context injected
+                             ▼
+┌─────────────────────────────────────────────────────────────────┐
 │  PRODUCT BRIEF                                                  │
 │  "Natural moisturizer, dry skin, clean label, EU compliant"    │
 └────────────────────────────┬────────────────────────────────────┘
@@ -33,6 +42,16 @@ This repo automates that entire chain — from product brief to validated, spec-
 │  → Usage % ranges (min/max)                                     │
 │  → Function per ingredient (emollient, humectant, preservative) │
 │  → Regulatory flags (EU Annex, REACH, California Prop 65)      │
+└────────────────────────────┬────────────────────────────────────┘
+                             │
+                             ▼
+┌─────────────────────────────────────────────────────────────────┐
+│  COMPETITIVE ANALYZER  (Claude API)                             │
+│  → Ingredient overlap: how common is your formula vs market?   │
+│  → Claim differentiation: what you have that others don't      │
+│  → White space: unmet ingredient/claim combinations            │
+│  → Trend alignment: are your key actives rising or falling?    │
+│  → Positioning recommendations                                  │
 └────────────────────────────┬────────────────────────────────────┘
                              │
                              ▼
@@ -49,7 +68,8 @@ This repo automates that entire chain — from product brief to validated, spec-
                              ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │  COA PARSER + VALIDATOR                                         │
-│  → Extract values from supplier COA (PDF or structured data)   │
+│  → Extract values from supplier COA (PDF, image, or text)      │
+│  → Claude Vision fallback for scanned / non-standard COAs      │
 │  → Compare against spec — PASS / FAIL / DEVIATION              │
 │  → Flag out-of-spec parameters with delta                       │
 └────────────────────────────┬────────────────────────────────────┘
@@ -71,8 +91,22 @@ This repo automates that entire chain — from product brief to validated, spec-
 
 ## Key Features
 
+### Market Scanner
+- Pulls live product data from [Open Beauty Facts](https://world.openbeautyfacts.org/) — real INCI lists from market products
+- Tracks ingredient momentum via Google Trends (rising / stable / declining)
+- Aggregates top ingredients and claims across a product category
+- Output feeds directly into the formulation brief — formulas are market-aware before a single ingredient is chosen
+
+### Competitive Analyzer
+- Claude-powered gap analysis comparing your formula vs current market comps
+- Ingredient overlap matrix: commodity vs differentiator vs white space
+- Claim differentiation: what you have that the market doesn't, and what you're missing
+- Trend alignment: are your key actives rising or declining in consumer interest?
+- Strategic positioning recommendations and risk flags
+
 ### Formulation Engine
 - AI-generated INCI formulations from a plain-language product brief
+- Market context injected automatically — avoids commodity formulations
 - Usage % recommendations based on industry standards and regulatory limits
 - Automatic regulatory flag — EU Cosmetics Regulation, Prop 65, REACH
 
@@ -83,9 +117,9 @@ This repo automates that entire chain — from product brief to validated, spec-
 - Exportable as PDF spec sheet for supplier communication
 
 ### COA Parser
-- Extracts structured data from supplier COA documents (PDF text or structured)
-- AI-assisted parsing for non-standard COA formats
-- Handles: purity, assay, moisture, pH, specific gravity, microbial, heavy metals, pesticides
+- Extracts structured data from supplier COA documents — PDF, image, or plain text
+- Claude Vision fallback for scanned or non-standard COA formats
+- Handles: purity, assay, moisture, pH, specific gravity, microbial, heavy metals, pesticides, certifications
 
 ### COA Validator
 - Automated PASS / FAIL / DEVIATION against spec
@@ -98,6 +132,8 @@ This repo automates that entire chain — from product brief to validated, spec-
 - Direct integration with stablecoin escrow payment on PO approval
 
 ### Dashboard
+- **Market vs R&D panel** — bubble chart of market frequency vs trend score; quadrant view of white space, commodity, trending, and niche ingredients
+- Gap tables: rising trends not yet in R&D, white space ingredients, declining ingredients to reconsider
 - Formula tracker — active formulas, spec status, batch history
 - Supplier COA status board — pass rates by supplier and ingredient
 - Sourcing pipeline — RFQ → PO → delivery → payment status
@@ -109,18 +145,20 @@ This repo automates that entire chain — from product brief to validated, spec-
 ```
 formulation-sourcing-automation/
 ├── src/
-│   ├── formulation_engine.py    # Claude-powered INCI formula generator
+│   ├── market_scanner.py        # Live market data — Open Beauty Facts + Google Trends
+│   ├── competitive_analyzer.py  # Claude-powered formula vs market gap analysis
+│   ├── formulation_engine.py    # Claude-powered INCI formula generator (market-aware)
 │   ├── spec_builder.py          # Formula → per-ingredient spec sheets
-│   ├── coa_parser.py            # Extract structured data from COA docs
+│   ├── coa_parser.py            # Extract structured data from COA (PDF, image, text)
 │   ├── coa_validator.py         # COA vs spec — PASS/FAIL/DEVIATION
-│   ├── supplier_matcher.py      # Match validated suppliers to ingredient needs
 │   └── sourcing_trigger.py      # Auto RFQ/PO generation on COA pass
 ├── data/
+│   ├── market_cache/            # Cached market scans (7-day TTL)
 │   ├── ingredient_db/           # Ingredient reference data (INCI, CAS, limits)
 │   ├── formulations/            # Saved formula outputs (JSON)
 │   └── coa_samples/             # Example COA documents for testing
 ├── dashboard/
-│   └── app.py                   # Streamlit sourcing + COA status dashboard
+│   └── app.py                   # Streamlit — formulas, COA status, market vs R&D panel
 ├── workflows/
 │   └── coa_sourcing.json        # n8n workflow — COA receipt → validation → PO trigger
 ├── docs/
@@ -136,11 +174,13 @@ formulation-sourcing-automation/
 
 | Layer | Technology |
 |---|---|
+| Market Intelligence | Open Beauty Facts API + Google Trends (pytrends) |
+| Competitive Analysis | Claude API (claude-sonnet-4-6) |
 | Formulation AI | Claude API (claude-sonnet-4-6) |
-| COA Parsing | Claude API + PyMuPDF (PDF extraction) |
+| COA Parsing | Claude API + PyMuPDF — text + Vision fallback |
 | Backend | Python 3.11+ |
 | Ingredient Database | JSON / SQLite (upgradeable to Postgres) |
-| Dashboard | Streamlit |
+| Dashboard | Streamlit + Plotly |
 | Workflow Automation | n8n |
 | Payments | USDC / Circle API (via stablecoin-b2b-sourcing) |
 
@@ -148,17 +188,19 @@ formulation-sourcing-automation/
 
 ## Roadmap
 
-- [x] Formulation engine (Claude-powered)
+- [x] Market scanner — Open Beauty Facts + Google Trends
+- [x] Competitive analyzer — formula vs market gap analysis
+- [x] Formulation engine (Claude-powered, market-aware)
 - [x] Spec builder per ingredient
-- [x] COA parser (structured + PDF)
+- [x] COA parser — PDF, image (Claude Vision), and text
 - [x] COA validator with deviation reporting
-- [x] Supplier matching
 - [x] Sourcing trigger (RFQ/PO)
-- [x] Dashboard
+- [x] Dashboard — Market vs R&D panel, COA board, sourcing pipeline
 - [ ] PDF spec sheet export
 - [ ] Supplier portal (submit COA directly)
 - [ ] ERP integration (NetSuite, Cin7)
 - [ ] Regulatory database updates (EU Annex VI, VII, XI)
+- [ ] Mintel / WGSN trend feed integration
 
 ---
 
