@@ -1,0 +1,9 @@
+# Third-party Python dependencies, derived from the imports in src/ and dashboard/.
+# Install with: pip install -r requirements.txt
+anthropic        # Claude API: formulation engine and COA parser
+streamlit        # dashboard/app.py
+pandas
+plotly
+requests         # Open Beauty Facts / market data calls
+pytrends         # Google Trends signals in market_scanner
+PyMuPDF          # provides the `fitz` module used by coa_parser
